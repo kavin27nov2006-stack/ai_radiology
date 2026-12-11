@@ -1,0 +1,30 @@
+[project]
+name = "medtrace-qa"
+version = "0.1.0"
+description = "Rule-based quality assurance engine for radiology report drafts"
+requires-python = ">=3.11"
+dependencies = [
+    "pydantic>=2",
+    "pyyaml>=6",
+    "spacy>=3.7",
+    "negspacy>=1.0",
+    "fastapi>=0.110",
+    "uvicorn>=0.29",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "httpx>=0.27"]
+medspacy = ["medspacy>=1.1"]  # optional; needs a C++ build toolchain on Windows
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["medtrace_qa*"]
+
+[tool.setuptools.package-data]
+medtrace_qa = ["templates/*.yaml", "web/*.html"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

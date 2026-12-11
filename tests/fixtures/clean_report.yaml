@@ -1,0 +1,9 @@
+study_metadata: {body_part: head, laterality: left, series_descriptions: ["Axial NCCT Brain", "Axial T2 FLAIR"]}
+sections:
+  Technique: Axial NCCT Brain, 5 mm slices, no contrast.
+  Findings: |
+    A 12 mm hyperdense left frontal hematoma is seen on Axial NCCT Brain.
+    No midline shift. No hydrocephalus. No infarct.
+  Impression: |
+    Left frontal hematoma measuring 12 mm.
+    No midline shift.

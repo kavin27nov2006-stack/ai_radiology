@@ -1,0 +1,14 @@
+name: brain_mri
+required_sections:
+  - Technique
+  - Findings
+  - Impression
+aliases:
+  Findings: [Finding, Report, Description]
+  Impression: [Impressions, Conclusion, Conclusions, Opinion]
+  Technique: [Protocol, Sequences]
+min_words:
+  default: 3
+  Technique: 2
+  Findings: 5
+  Impression: 2

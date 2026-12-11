@@ -1,0 +1,16 @@
+name: brain_ct
+required_sections:
+  - Technique
+  - Findings
+  - Impression
+# Accepted alternative headings, matched case-insensitively.
+aliases:
+  Findings: [Finding, Report, Description]
+  Impression: [Impressions, Conclusion, Conclusions, Opinion]
+  Technique: [Protocol]
+# Sections shorter than this many words are advisory.
+min_words:
+  default: 3
+  Technique: 2
+  Findings: 5
+  Impression: 2

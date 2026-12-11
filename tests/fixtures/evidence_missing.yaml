@@ -1,0 +1,8 @@
+study_metadata: {series_descriptions: ["Axial T2 FLAIR", "DWI"]}
+sections:
+  Technique: MRI brain.
+  Findings: |
+    Hyperintense lesion in the left frontal lobe on Axial T2 FLAIR.
+    Small infarct in the right parietal lobe.
+    No hemorrhage.
+  Impression: Left frontal lesion and right parietal infarct.

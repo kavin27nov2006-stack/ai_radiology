@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MedTrace AI — reporting assistant</title>
+<style>
+  :root{
+    --bg:#f6f5f1; --card:#fff; --ink:#1d2330; --mute:#667085; --line:#e3e1d9;
+    --blue:#2b6cd4; --red:#c0392b; --redbg:#fdecea; --amber:#b7791f; --amberbg:#fff6e0; --green:#1f7a4d; --greenbg:#e6f4ec; --violet:#6b46c1; --violetbg:#f0ebfa;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,Segoe UI,Roboto,sans-serif}
+  header{padding:12px 24px;background:var(--card);border-bottom:1px solid var(--line);display:flex;gap:16px;align-items:baseline;flex-wrap:wrap}
+  header h1{font-size:18px;margin:0}
+  header .tag{color:var(--mute);font-size:13px}
+  .notice{margin-left:auto;font-size:12.5px;color:var(--mute);max-width:520px}
+  #urgent{position:sticky;top:0;z-index:20}
+  .alert{background:var(--red);color:#fff;padding:10px 24px;display:flex;gap:12px;align-items:center;border-bottom:2px solid #8e2318}
+  .alert b{letter-spacing:.03em}
+  .alert .sent{font-family:ui-monospace,Consolas,monospace;font-size:13px;opacity:.95}
+  .alert button{margin-left:auto;background:#fff;color:var(--red);border-color:#fff;font-weight:600}
+  main{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(340px,1fr);gap:20px;padding:20px 24px;max-width:1500px;margin:0 auto}
+  @media(max-width:950px){main{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px}
+  h2{font-size:13px;margin:0 0 10px;text-transform:uppercase;letter-spacing:.05em;color:var(--mute);display:flex;gap:8px;align-items:center}
+  h2 .n{background:var(--ink);color:#fff;border-radius:50%;width:20px;height:20px;display:inline-flex;align-items:center;justify-content:center;font-size:11px}
+  label{font-size:13px;color:var(--mute);display:block;margin-bottom:4px}
+  textarea,input,select{width:100%;font:inherit;border:1px solid var(--line);border-radius:6px;padding:8px;background:#fff;color:var(--ink)}
+  textarea{min-height:90px;resize:vertical;font-family:ui-monospace,Consolas,monospace;font-size:13.5px}
+  textarea:focus,input:focus,select:focus{outline:2px solid var(--blue)}
+  .sec{margin-bottom:12px}
+  .sec .head{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
+  .sec .head b{font-size:14px}
+  .sec.ctx textarea{background:var(--violetbg)}
+  .row{display:flex;gap:10px;flex-wrap:wrap}
+  .row>*{flex:1;min-width:130px}
+  button{font:inherit;border:1px solid var(--line);background:#fff;border-radius:6px;padding:6px 12px;cursor:pointer;color:var(--ink)}
+  button:hover{background:#f0efe9}
+  button.primary{background:var(--blue);color:#fff;border-color:var(--blue)}
+  button.primary:hover{background:#2158ab}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  button.link{border:0;background:none;color:var(--blue);padding:0 4px}
+  .nofx{flex:0 0 auto}
+  .summary{font-size:16px;font-weight:600}
+  .bar{height:8px;background:#ecebe5;border-radius:4px;overflow:hidden;margin:8px 0}
+  .bar i{display:block;height:100%;background:var(--green);transition:width .25s}
+  .pill{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;font-weight:600}
+  .pill.b{background:var(--redbg);color:var(--red)} .pill.a{background:var(--amberbg);color:var(--amber)} .pill.ok{background:var(--greenbg);color:var(--green)} .pill.v{background:var(--violetbg);color:var(--violet)}
+  .flag{border:1px solid var(--line);border-left:4px solid var(--mute);border-radius:6px;padding:8px 10px;margin:8px 0;cursor:pointer;background:#fff}
+  .flag.b{border-left-color:var(--red);background:var(--redbg)} .flag.a{border-left-color:var(--amber);background:var(--amberbg)}
+  .flag:hover{filter:brightness(.97)}
+  .flag .meta{font-size:12px;color:var(--mute);display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .flag .ev{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;background:rgba(0,0,0,.05);padding:2px 5px;border-radius:4px;display:inline-block;margin-top:4px;max-width:100%;overflow-wrap:anywhere}
+  .flag .sug{font-size:13px;color:var(--mute);margin-top:4px}
+  .flag.ack{opacity:.5}
+  .hist{border:1px solid var(--line);border-left:4px solid var(--violet);border-radius:6px;padding:8px 10px;margin:8px 0;background:var(--violetbg)}
+  .hist.rej{border-left-color:var(--red);background:var(--redbg)}
+  .hist .meta{font-size:12px;color:var(--mute);display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:3px}
+  .hist .txt{font-size:13px;white-space:pre-wrap}
+  .chg{padding:6px 0;border-bottom:1px solid var(--line);font-size:13.5px}
+  .chg:last-child{border:0}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  td,th{padding:4px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+  th{color:var(--mute);font-weight:600}
+  .mono{font-family:ui-monospace,Consolas,monospace;font-size:12px}
+  .toast{font-size:13px;margin-top:8px}
+  .toast.err{color:var(--red)} .toast.ok{color:var(--green)}
+  .empty{color:var(--mute);font-size:13px}
+  dialog{border:1px solid var(--line);border-radius:12px;max-width:760px;width:92%;padding:20px}
+  dialog::backdrop{background:rgba(20,24,35,.45)}
+  .diff{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .diff pre{margin:0;white-space:pre-wrap;font:12.5px/1.4 ui-monospace,Consolas,monospace;padding:8px;border-radius:6px;border:1px solid var(--line);max-height:220px;overflow:auto}
+  .diff .old{background:var(--redbg)} .diff .new{background:var(--greenbg)}
+  .pts li{margin:6px 0}
+</style>
+</head>
+<body>
+<header>
+  <h1>MedTrace AI</h1>
+  <span class="tag">Reporting assistant · everything runs on this machine, no external cloud</span>
+  <span class="notice">Draft, flag, check: never diagnose, never sign. The score is a documentation-quality indicator, not a medical accuracy score.</span>
+</header>
+<div id="urgent"></div>
+
+<main>
+<div>
+  <div class="card">
+    <h2>Examples</h2>
+    <div class="row" style="gap:6px">
+      <button class="nofx primary" data-ex="full">Full demo (all features)</button>
+      <button class="nofx" data-ex="clean">Clean draft</button>
+      <button class="nofx" data-ex="laterality">Flipped laterality</button>
+      <button class="nofx" data-ex="measurement">Contradicted measurement</button>
+      <button class="nofx" data-ex="negation">Negation reversed</button>
+      <button class="nofx" data-ex="missing">Missing Technique</button>
+      <button class="nofx" data-ex="blank">Blank</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2><span class="n">1</span> Study and patient</h2>
+    <div class="row">
+      <div><label for="pid">Patient ID</label><input id="pid" placeholder="P-1001"></div>
+      <div><label for="sid">Study ID</label><input id="sid" placeholder="S-77"></div>
+      <div><label for="body">Body part</label><input id="body" placeholder="head"></div>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <div><label for="lat">Study laterality</label>
+        <select id="lat"><option value="">(none)</option><option>left</option><option>right</option><option>bilateral</option></select></div>
+      <div><label for="tpl">Template</label><select id="tpl"></select></div>
+    </div>
+    <div style="margin-top:10px"><label for="series">Series in this study (one per line)</label>
+      <textarea id="series" style="min-height:56px" placeholder="Axial NCCT Brain&#10;Axial T2 FLAIR"></textarea></div>
+  </div>
+
+  <div class="card">
+    <h2><span class="n">2</span> Patient history, linked with provenance</h2>
+    <div class="row">
+      <div><label for="hsrc">Source</label>
+        <select id="hsrc"><option>Prior radiology report</option><option>Referral</option><option>Clinical note</option><option>Discharge summary</option></select></div>
+      <div><label for="hdate">Date</label><input id="hdate" type="date"></div>
+      <div><label for="hpid">Patient ID on document</label><input id="hpid" placeholder="defaults to current"></div>
+    </div>
+    <label for="htext" style="margin-top:10px">Text (paste, or load a .txt file; scanned-image OCR is a separate module)</label>
+    <textarea id="htext" style="min-height:70px"></textarea>
+    <div class="row" style="gap:6px;margin-top:8px">
+      <button class="nofx" id="hadd">Add and link</button>
+      <input type="file" id="hfile" accept=".txt" style="max-width:240px">
+    </div>
+    <div id="hlist" style="margin-top:6px"></div>
+  </div>
+
+  <div class="card">
+    <h2><span class="n">3</span> This scan: observations, then draft</h2>
+    <label for="obs">Observations from the current scan (one per line). History is never mixed in here.</label>
+    <textarea id="obs" placeholder="left frontal hematoma measuring 12 mm on Axial NCCT Brain&#10;no midline shift"></textarea>
+    <div class="row" style="gap:6px;margin-top:8px"><button class="primary nofx" id="gen">Generate draft from template</button>
+      <span class="empty" id="gentime" style="align-self:center"></span></div>
+  </div>
+
+  <div class="card">
+    <h2><span class="n">4</span> Draft report</h2>
+    <div id="sections"></div>
+    <div class="row" style="gap:6px;margin-top:6px">
+      <input id="newsec" placeholder="Add section name" style="max-width:240px">
+      <button id="addsec" class="nofx">Add</button>
+    </div>
+  </div>
+</div>
+
+<div>
+  <div class="card">
+    <h2>Draft check</h2>
+    <div class="summary" id="summary">Checking…</div>
+    <div class="bar"><i id="bar" style="width:0"></i></div>
+    <div id="comp" class="empty"></div>
+    <div class="toast" id="status"></div>
+  </div>
+
+  <div class="card">
+    <h2>Must fix before sign-off <span class="pill b" id="nb">0</span></h2>
+    <div id="blocking"></div>
+  </div>
+
+  <div class="card">
+    <h2>Worth a look <span class="pill a" id="na">0</span></h2>
+    <div id="advisory"></div>
+  </div>
+
+  <div class="card">
+    <h2>What changed since prior <span class="pill v" id="nc">0</span></h2>
+    <div id="changes" class="empty">Add prior history to compare. For your review, not a diagnosis.</div>
+  </div>
+
+  <div class="card">
+    <h2><span class="n">5</span> Voice editing</h2>
+    <div class="row" style="gap:6px">
+      <input id="vcmd" placeholder='e.g. "change left to right in findings"' style="flex:3">
+      <button class="primary nofx" id="vgo">Apply</button>
+      <button class="nofx" id="vmic" title="Browser speech recognition">🎤</button>
+      <button class="nofx" id="vundo" disabled>Undo</button>
+    </div>
+    <div class="toast" id="vmsg"></div>
+    <p class="empty" style="margin:6px 0 0">Edits that change clinical meaning (side, negation, a measurement, a finding) always ask first. Try: replace twelve millimetre with fifteen millimetre in impression.</p>
+  </div>
+
+  <div class="card">
+    <h2><span class="n">6</span> Sign-off</h2>
+    <label for="signer">Radiologist name</label>
+    <input id="signer" placeholder="Dr. …" autocomplete="off">
+    <div class="row" style="margin-top:10px;gap:6px"><button class="primary nofx" id="sign" disabled>Sign off</button></div>
+    <div class="toast" id="signmsg"></div>
+    <p class="empty" style="margin-bottom:0">Blocked while any “must fix” item remains. The server re-checks the draft itself. The draft is re-checked after every edit.</p>
+  </div>
+
+  <div class="card">
+    <h2>Plain-language patient summary</h2>
+    <button id="sumbtn" disabled>Generate (after sign-off only)</button>
+    <div id="sumout" style="margin-top:8px"></div>
+  </div>
+
+  <div class="card">
+    <h2>Audit log <button class="link" id="reload">refresh</button></h2>
+    <div id="audit"></div>
+  </div>
+</div>
+</main>
+
+<dialog id="dlg">
+  <h3 style="margin-top:0">This edit changes clinical meaning</h3>
+  <div id="dmsg"></div>
+  <ul id="dwhy"></ul>
+  <div class="diff"><div><b>Before</b><pre class="old" id="dold"></pre></div><div><b>After</b><pre class="new" id="dnew"></pre></div></div>
+  <div class="row" style="gap:8px;margin-top:14px;justify-content:flex-end">
+    <button id="dno" class="nofx">Cancel</button><button id="dyes" class="primary nofx">Confirm edit</button>
+  </div>
+</dialog>
+
+<script>
+const EX = {
+  clean:{p:"P-1001",s:"S-1",body:"head",lat:"left",series:["Axial NCCT Brain","Axial T2 FLAIR"],obs:"",hist:[],
+    sections:{Technique:"Axial NCCT Brain, 5 mm slices, no contrast.",
+      Findings:"A 12 mm hyperdense left frontal hematoma is seen on Axial NCCT Brain.\nNo midline shift. No hydrocephalus. No infarct.",
+      Impression:"Left frontal hematoma measuring 12 mm.\nNo midline shift."}},
+  laterality:{p:"P-1001",s:"S-1",body:"head",lat:"",series:["Axial NCCT Brain"],obs:"",hist:[],
+    sections:{Technique:"Axial NCCT Brain, 5 mm slices.",Findings:"A hyperdense left frontal hematoma is seen on Axial NCCT Brain.",Impression:"Right frontal hematoma."}},
+  measurement:{p:"P-1001",s:"S-1",body:"head",lat:"",series:["Axial NCCT Brain"],obs:"",hist:[],
+    sections:{Technique:"Axial NCCT Brain.",Findings:"Left frontal hematoma measuring 12 mm on Axial NCCT Brain.",Impression:"Left frontal hematoma measuring 25 mm."}},
+  negation:{p:"P-1001",s:"S-1",body:"head",lat:"",series:[],obs:"",hist:[],
+    sections:{Technique:"Axial NCCT Brain.",Findings:"No evidence of intracranial hemorrhage. No midline shift.",Impression:"Intracranial hemorrhage."}},
+  missing:{p:"P-1001",s:"S-1",body:"head",lat:"",series:[],obs:"",hist:[],
+    sections:{Findings:"Left frontal hematoma is seen.",Impression:"Left frontal hematoma."}},
+  blank:{p:"",s:"",body:"",lat:"",series:[],obs:"",hist:[],sections:{Technique:"",Findings:"",Impression:""}},
+  full:{p:"P-1001",s:"S-77",body:"head",lat:"",series:["Axial NCCT Brain","Axial T2 FLAIR"],
+    obs:"left frontal hematoma measuring 12 mm on Axial NCCT Brain\nno midline shift\nno hydrocephalus",
+    hist:[
+      {source:"Prior radiology report",date:"2026-10-01",patient_id:"P-1001",text:"CT head: Left frontal hematoma measuring 8 mm. No midline shift."},
+      {source:"Referral",date:"2026-12-10",patient_id:"P-1001",text:"Fall from stairs, headache for two days."},
+      {source:"Clinical note",date:"2026-09-02",patient_id:"P-2002",text:"Right basal ganglia infarct."}],
+    sections:null}
+};
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const J = (url, body) => fetch(url, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
+let sections = {}, acked = new Set(), hist = [], linked = [], timer = null, lastResult = null, seq = 0;
+let undo = [], signedJSON = null, pending = null, seenAlerts = new Set();
+
+const series = () => $('series').value.split('\n').map(s=>s.trim()).filter(Boolean);
+const obsList = () => $('obs').value.split('\n').map(s=>s.trim()).filter(Boolean);
+const meta = () => ({body_part:$('body').value||null, laterality:$('lat').value||null, series_descriptions:series()});
+const draftBody = () => ({draft:{sections:{...sections}, study_metadata:meta()}, config:{template:$('tpl').value||'brain_ct'}});
+const actor = () => $('signer').value.trim() || 'radiologist';
+const audit = (action, detail) => J('/api/audit', {action, actor:actor(), detail}).then(loadAudit);
+
+/* ---------- sections ---------- */
+const isCtx = n => /^(comparison|history|clinical|indication|referral)/i.test(n);
+function renderSections(){
+  const box = $('sections'); box.innerHTML='';
+  for(const name of Object.keys(sections)){
+    const d = document.createElement('div'); d.className='sec' + (isCtx(name)?' ctx':'');
+    d.innerHTML = `<div class="head"><b>${esc(name)}</b>${isCtx(name)?'<span class="pill v">history · context only</span>':''}<button class="link" data-rm="${esc(name)}">remove</button></div>`;
+    const ta = document.createElement('textarea'); ta.dataset.name = name; ta.value = sections[name];
+    ta.addEventListener('input', () => { sections[name] = ta.value; edited(); });
+    d.appendChild(ta); box.appendChild(d);
+  }
+  box.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { delete sections[b.dataset.rm]; renderSections(); edited(); });
+}
+function edited(){ schedule(); updateSummaryBtn(); }
+
+/* ---------- QA loop ---------- */
+function schedule(ms=350){ clearTimeout(timer); $('status').textContent=''; timer = setTimeout(()=>{ check(); refreshHistory(); }, ms); }
+async function check(){
+  const my = ++seq;
+  try{
+    const r = await J('/api/qa', draftBody());
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    const res = await r.json();
+    if(my !== seq) return;
+    lastResult = res; render(res);
+  }catch(e){ $('status').className='toast err'; $('status').textContent='Check failed: '+e.message; }
+}
+const flagKey = f => [f.check_id,f.section,f.char_span.join('-'),f.message].join('|');
+function flagHTML(f, cls){
+  const k = flagKey(f), isAck = acked.has(k);
+  return `<div class="flag ${cls}${isAck?' ack':''}" data-sec="${esc(f.section)}" data-a="${f.char_span[0]}" data-b="${f.char_span[1]}">
+    <div class="meta"><span class="pill ${cls}">${esc(f.check_id)}</span><span>${esc(f.section)}</span>
+      ${cls==='a' && !isAck ? `<button class="link" data-ack="${esc(k)}">acknowledge</button>`:''}${isAck?'<span>acknowledged</span>':''}</div>
+    <div>${esc(f.message)}</div>
+    ${f.evidence?`<div class="ev">${esc(f.evidence)}</div>`:''}
+    ${f.suggestion?`<div class="sug">${esc(f.suggestion)}</div>`:''}</div>`;
+}
+function render(res){
+  const req = res.completeness.required || [], miss = res.completeness.missing || [];
+  const pct = req.length ? Math.round(100*(req.length-miss.length)/req.length) : 0;
+  const n = res.blocking.length + res.advisory.filter(f=>!acked.has(flagKey(f))).length;
+  $('summary').textContent = `This draft is ${pct}% complete, ${n} item${n===1?'':'s'} need${n===1?'s':''} attention`;
+  $('bar').style.width = pct+'%';
+  $('comp').innerHTML = req.map(s => `<span class="pill ${miss.includes(s)?'b':'ok'}">${esc(s)}</span>`).join(' ');
+  $('nb').textContent = res.blocking.length; $('na').textContent = res.advisory.length;
+  $('blocking').innerHTML = res.blocking.length ? res.blocking.map(f=>flagHTML(f,'b')).join('') : '<div class="empty">None. Nothing blocks sign-off.</div>';
+  $('advisory').innerHTML = res.advisory.length ? res.advisory.map(f=>flagHTML(f,'a')).join('') : '<div class="empty">None.</div>';
+  updateSignBtn();
+  document.querySelectorAll('.flag').forEach(el => el.onclick = e => {
+    if(e.target.dataset.ack) return;
+    const ta = document.querySelector(`textarea[data-name="${CSS.escape(el.dataset.sec)}"]`);
+    if(!ta) return;
+    ta.focus(); ta.setSelectionRange(+el.dataset.a, +el.dataset.b);
+    ta.scrollIntoView({block:'center',behavior:'smooth'});
+  });
+  document.querySelectorAll('[data-ack]').forEach(b => b.onclick = async () => {
+    acked.add(b.dataset.ack); await audit('advisory_acknowledged', {flag:b.dataset.ack}); render(lastResult);
+  });
+}
+function updateSignBtn(){ $('sign').disabled = !lastResult || lastResult.blocking.length>0 || !$('signer').value.trim(); }
+
+/* ---------- history (feature 1) ---------- */
+function renderHist(res){
+  linked = res ? res.linked : linked;
+  const rej = res ? res.rejected : [];
+  $('hlist').innerHTML =
+    linked.map(h => `<div class="hist"><div class="meta"><span class="pill v">${esc(h.id)}</span><b>${esc(h.source)}</b><span>${esc(h.date||'undated')}</span><span>patient ${esc(h.patient_id)}</span>${h.study_id?`<span>study ${esc(h.study_id)}</span>`:''}
+        ${h.warnings.map(w=>`<span class="pill a">${esc(w)}</span>`).join('')}<button class="link" data-hrm="${esc(h.id)}">remove</button></div>
+        <div class="txt">${esc(h.text)}</div>
+        ${h.facts.length?`<div class="meta" style="margin-top:4px">${h.facts.map(f=>`<span class="pill ${f.status==='negated'?'ok':'b'}" title="${esc(f.sentence)}">${esc(f.term)} · ${f.status}</span>`).join('')}${h.measurements.map(m=>`<span class="pill a">${esc(m.head)} ${esc(m.text)}</span>`).join('')}</div>`:''}</div>`).join('')
+    + rej.map(r => `<div class="hist rej"><div class="meta"><span class="pill b">NOT LINKED</span><b>${esc(r.source)}</b><span>${esc(r.date||'undated')}</span><span>${esc(r.id)}</span></div><div class="txt">${esc(r.reason)}</div></div>`).join('')
+    || '<div class="empty">No history yet.</div>';
+  document.querySelectorAll('[data-hrm]').forEach(b => b.onclick = () => {
+    hist.splice(+b.dataset.hrm.slice(1) - 1, 1); refreshHistory(true);
+  });
+  const ch = res ? res.changes : [];
+  $('nc').textContent = ch.length;
+  $('changes').innerHTML = ch.length ? ch.map(c => c.kind==='measurement'
+      ? `<div class="chg"><b>${esc(c.term)}</b>: ${esc(c.prior)} → ${esc(c.now)} <span class="pill ${c.direction==='larger'?'b':c.direction==='smaller'?'ok':'v'}">${esc(c.direction)}${c.delta_mm?` (${c.delta_mm>0?'+':''}${c.delta_mm} mm)`:''}</span><div class="empty">Prior from ${esc(c.source)}, ${esc(c.date||'undated')} [${esc(c.item_id)}]</div></div>`
+      : `<div class="chg"><b>${esc(c.term)}</b>: ${esc(c.prior)} → ${esc(c.now)}<div class="empty">Prior from ${esc(c.source)}, ${esc(c.date||'undated')} [${esc(c.item_id)}]</div></div>`).join('')
+    : '<span class="empty">No comparable prior measurement or finding. For your review, not a diagnosis.</span>';
+}
+async function refreshHistory(force=false){
+  const pid = $('pid').value.trim();
+  if(!pid){ renderHist({linked:[],rejected:[],changes:[]}); return; }
+  if(!hist.length && !force){ renderHist({linked:[],rejected:[],changes:[]}); return; }
+  const items = hist.map((h,i) => ({id:'H'+(i+1), patient_id:h.patient_id||pid, study_id:$('sid').value||null, source:h.source, date:h.date||null, text:h.text}));
+  const r = await J('/api/history/link', {patient_id:pid, items, current_text: sections.Findings || ''});
+  if(r.ok){ renderHist(await r.json()); loadAudit(); }
+}
+$('hadd').onclick = () => {
+  const text = $('htext').value.trim(); if(!text) return;
+  hist.push({source:$('hsrc').value, date:$('hdate').value, patient_id:$('hpid').value.trim() || $('pid').value.trim(), text});
+  $('htext').value=''; refreshHistory(true);
+};
+$('hfile').onchange = e => { const f = e.target.files[0]; if(f) f.text().then(t => $('htext').value = t); };
+
+/* ---------- urgent alerts (feature 3): separate channel ---------- */
+async function urgentScan(){
+  const list = obsList();
+  if(!list.length){ $('urgent').innerHTML=''; return; }
+  try{
+    const r = await J('/api/urgent', {observations:list}); const {alerts} = await r.json();
+    $('urgent').innerHTML = alerts.map((a,i) => `<div class="alert"><b>URGENT · SUSPECTED ${esc(a.term.toUpperCase())}</b><span class="sent">${esc(a.sentence)}</span><span>Unverified · not entered in report</span><button data-ua="${i}">Acknowledge</button></div>`).join('');
+    document.querySelectorAll('[data-ua]').forEach(b => b.onclick = () => {
+      const a = alerts[+b.dataset.ua]; audit('urgent_alert_acknowledged', {term:a.term, sentence:a.sentence}); b.closest('.alert').remove();
+    });
+  }catch(e){}
+}
+let utimer; $('obs').addEventListener('input', () => { clearTimeout(utimer); utimer = setTimeout(urgentScan, 250); });
+
+/* ---------- drafting (feature 2) ---------- */
+async function generate(){
+  const t0 = performance.now();
+  urgentScan();  // parallel channel: never waits for the draft
+  await refreshHistory(true);
+  const r = await J('/api/draft', {observations:obsList(), study_metadata:meta(), template:$('tpl').value||'brain_ct', linked});
+  if(!r.ok){ $('gentime').textContent='Draft failed.'; return; }
+  const {sections:s} = await r.json();
+  sections = s; signedJSON = null; renderSections(); updateSummaryBtn(); schedule(0);
+  $('gentime').textContent = `Draft ready in ${((performance.now()-t0)/1000).toFixed(2)} s`;
+  audit('draft_generated', {observations:obsList().length});
+}
+$('gen').onclick = generate;
+
+/* ---------- voice editing (feature 4) ---------- */
+function applyEdit(p){
+  undo.push(JSON.stringify(sections)); $('vundo').disabled = false;
+  sections[p.section] = p.new_text; renderSections(); edited();
+}
+async function voice(){
+  const cmd = $('vcmd').value.trim(); if(!cmd) return;
+  const r = await J('/api/voice/edit', {draft:{sections:{...sections}}, command:cmd}); const p = await r.json();
+  const m = $('vmsg');
+  if(!p.ok){ m.className='toast err'; m.textContent = p.message; return; }
+  if(!p.changes_meaning){
+    applyEdit(p); m.className='toast ok'; m.textContent = 'Applied: '+p.message; audit('voice_edit_applied', {command:cmd, section:p.section}); $('vcmd').value=''; return;
+  }
+  pending = {p, cmd};
+  $('dmsg').textContent = p.message + ' Section: ' + p.section + '.';
+  $('dwhy').innerHTML = p.reasons.map(x=>`<li>${esc(x)}</li>`).join('');
+  $('dold').textContent = p.old_text; $('dnew').textContent = p.new_text;
+  $('dlg').showModal();
+}
+$('vgo').onclick = voice; $('vcmd').onkeydown = e => { if(e.key==='Enter') voice(); };
+$('dyes').onclick = () => { const {p,cmd} = pending; $('dlg').close(); applyEdit(p);
+  $('vmsg').className='toast ok'; $('vmsg').textContent='Confirmed and applied: '+p.message; $('vcmd').value='';
+  audit('voice_edit_confirmed', {command:cmd, section:p.section, reasons:p.reasons}); };
+$('dno').onclick = () => { const {p,cmd} = pending; $('dlg').close();
+  $('vmsg').className='toast'; $('vmsg').textContent='Cancelled. Nothing changed.'; audit('voice_edit_rejected', {command:cmd, section:p.section}); };
+$('vundo').onclick = () => { if(!undo.length) return; sections = JSON.parse(undo.pop()); $('vundo').disabled = !undo.length; renderSections(); edited(); audit('voice_edit_undone', {}); };
+$('vmic').onclick = () => {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if(!SR){ $('vmsg').className='toast err'; $('vmsg').textContent='Speech recognition is not available in this browser. Type the command.'; return; }
+  if(!confirm('The browser speech service may send audio to an external cloud, which breaks the on-premise rule.\nUse only for a demo with no patient data. Continue?')) return;
+  const rec = new SR(); rec.lang='en-IN'; rec.onresult = e => { $('vcmd').value = e.results[0][0].transcript; voice(); }; rec.start();
+};
+
+/* ---------- sign-off + summary (feature 5) ---------- */
+$('sign').onclick = async () => {
+  const r = await J('/api/signoff', {...draftBody(), signer:$('signer').value.trim(), acknowledged_advisory:[...acked]});
+  const m = $('signmsg');
+  if(r.ok){ signedJSON = JSON.stringify(sections); m.className='toast ok'; m.textContent='Signed. Recorded in the audit log. Patient summary is now available.'; }
+  else { m.className='toast err'; m.textContent = r.status===409 ? 'Refused: blocking items remain.' : 'Sign-off failed (HTTP '+r.status+').'; }
+  updateSummaryBtn(); loadAudit();
+};
+function updateSummaryBtn(){
+  const ok = signedJSON && signedJSON === JSON.stringify(sections);
+  $('sumbtn').disabled = !ok;
+  $('sumbtn').textContent = ok ? 'Generate patient summary' : (signedJSON ? 'Edited after sign-off: sign again' : 'Generate (after sign-off only)');
+  if(!ok) $('sumout').innerHTML = '';
+}
+$('sumbtn').onclick = async () => {
+  const r = await J('/api/summary', {draft:{sections:{...sections}, study_metadata:meta()}});
+  if(!r.ok){ $('sumout').innerHTML = '<div class="toast err">Refused: report is not signed, or changed after sign-off.</div>'; return; }
+  const s = await r.json();
+  $('sumout').innerHTML = s.ok ? `<ul class="pts">${s.points.map(p=>`<li>${esc(p)}</li>`).join('')}</ul><div class="empty">${esc(s.note)}</div>` : `<div class="toast err">${esc(s.message)}</div>`;
+  loadAudit();
+};
+$('signer').oninput = updateSignBtn;
+
+/* ---------- audit ---------- */
+async function loadAudit(){
+  const rows = await (await fetch('/api/audit?limit=25')).json();
+  $('audit').innerHTML = rows.length
+    ? `<table><tr><th>Time (UTC)</th><th>Action</th><th>By</th><th>Hash</th></tr>${rows.map(x=>
+        `<tr><td class="mono">${esc(x.ts.replace('T',' ').replace('+00:00',''))}</td><td>${esc(x.action)}</td><td>${esc(x.actor)}</td><td class="mono">${esc(x.hash.slice(0,8))}</td></tr>`).join('')}</table>`
+    : '<div class="empty">No entries yet.</div>';
+}
+$('reload').onclick = loadAudit;
+
+/* ---------- misc ---------- */
+$('addsec').onclick = () => { const n=$('newsec').value.trim(); if(n && !(n in sections)){ sections[n]=''; $('newsec').value=''; renderSections(); edited(); } };
+['pid','sid','body','lat','series','tpl'].forEach(id => $(id).addEventListener('input', () => schedule()));
+document.querySelectorAll('[data-ex]').forEach(b => b.onclick = () => load(b.dataset.ex));
+
+async function load(key){
+  const x = EX[key];
+  $('pid').value=x.p; $('sid').value=x.s; $('body').value=x.body; $('lat').value=x.lat; $('series').value=x.series.join('\n'); $('obs').value=x.obs;
+  hist = x.hist.map(h=>({...h})); acked = new Set(); undo = []; $('vundo').disabled = true; signedJSON = null;
+  $('signmsg').textContent=''; $('vmsg').textContent=''; $('gentime').textContent=''; $('sumout').innerHTML='';
+  sections = x.sections ? {...x.sections} : {};
+  renderSections(); updateSummaryBtn(); $('urgent').innerHTML='';
+  if(key==='full'){ await generate(); $('vcmd').value='change left to right in findings'; }
+  else { await refreshHistory(true); schedule(0); urgentScan(); }
+}
+
+(async function init(){
+  const t = await (await fetch('/api/templates')).json();
+  $('tpl').innerHTML = t.map(x=>`<option>${esc(x)}</option>`).join('');
+  load('full'); loadAudit();
+})();
+</script>
+</body>
+</html>
